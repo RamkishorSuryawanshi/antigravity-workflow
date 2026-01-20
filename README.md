@@ -8,6 +8,7 @@ Language: [English](/docs/en/) | [中文（仓库主页）](README_CN.md) | [中
 ![Gemini](https://img.shields.io/badge/AI-Gemini_2.0_Flash-blue)
 ![Architecture](https://img.shields.io/badge/Architecture-Event_Driven-purple)
 ![Memory](https://img.shields.io/badge/Context-Infinite-orange)
+![Security](https://img.shields.io/badge/Security-Hardened-yellow)
 
 ## 🌟 Project Intent
 
@@ -41,12 +42,14 @@ So I built this project: **Antigravity Workspace Template**.
 
 ## ⚡ Quick Start
 
+> **Security First**: This template includes enterprise-grade security features including environment sanitization, tool validation, path traversal protection, and Docker sandboxing. See [SECURITY.md](SECURITY.md) for details.
+
 ### Automated Installation (Recommended)
 
 **Linux / macOS:**
 ```bash
 # 1. Clone the template
-git clone https://github.com/study8677/antigravity-workspace-template.git my-project
+git clone https://github.com/RamkishorSuryawanshi/antigravity-workflow.git my-project
 cd my-project
 
 # 2. Run the installer
@@ -64,7 +67,7 @@ python src/agent.py
 **Windows:**
 ```cmd
 # 1. Clone the template
-git clone https://github.com/study8677/antigravity-workspace-template.git my-project
+git clone https://github.com/RamkishorSuryawanshi/antigravity-workflow.git my-project
 cd my-project
 
 # 2. Run the installer
@@ -80,7 +83,7 @@ python src/agent.py
 
 ```bash
 # 1. Clone the template
-git clone https://github.com/study8677/antigravity-workspace-template.git my-project
+git clone https://github.com/RamkishorSuryawanshi/antigravity-workflow.git my-project
 cd my-project
 
 # 2. Create virtual environment
@@ -140,30 +143,31 @@ This is **not** another LangChain wrapper. It's a minimal, transparent workspace
 
 ### Sandbox Configuration (Zero-Config by default)
 
-The sandbox lets the agent execute generated Python code safely and consistently. It defaults to a local subprocess with isolation and limits.
+The sandbox lets the agent execute generated Python code safely and consistently. It defaults to Docker container for enhanced security.
 
-- `SANDBOX_TYPE`: `local` (default) | `docker` (opt-in) | `e2b` (future)
+- `SANDBOX_TYPE`: `docker` (default, recommended) | `local` | `e2b` (future)
 - `SANDBOX_TIMEOUT_SEC`: maximum execution time in seconds (default `30`)
-- `SANDBOX_MAX_OUTPUT_KB`: truncate stdout/stderr to limit size (default `10`)
+- `SANDBOX_MAX_OUTPUT_KB`: truncate stdout/stderr to limit size (default `64`)
 
-Docker (opt-in) extra variables:
-- `DOCKER_IMAGE` (default `python:3.11-slim`)
-- `DOCKER_NETWORK_ENABLED` (`false` by default)
-- `DOCKER_CPU_LIMIT` (default `0.5` cores)
-- `DOCKER_MEMORY_LIMIT` (default `256m`)
+Docker (default) extra variables:
+- `DOCKER_IMAGE` (default `antigravity-sandbox:latest`)
+- `DOCKER_NETWORK_ENABLED` (`false` by default for security)
+- `DOCKER_CPU_LIMIT` (default `1.0` cores)
+- `DOCKER_MEMORY_LIMIT` (default `512m`)
 
 Example:
 
 ```bash
-export SANDBOX_TYPE=local
-export SANDBOX_TIMEOUT_SEC=30
-export SANDBOX_MAX_OUTPUT_KB=10
-# Docker mode
-# export SANDBOX_TYPE=docker
-# export DOCKER_IMAGE=python:3.11-slim
-# export DOCKER_NETWORK_ENABLED=false
-# export DOCKER_CPU_LIMIT=0.5
-# export DOCKER_MEMORY_LIMIT=256m
+# Docker mode (default, recommended for security)
+export SANDBOX_TYPE=docker
+export DOCKER_NETWORK_ENABLED=false
+export DOCKER_CPU_LIMIT=1.0
+export DOCKER_MEMORY_LIMIT=512m
+
+# Local mode (less secure, for development only)
+# export SANDBOX_TYPE=local
+# export SANDBOX_TIMEOUT_SEC=30
+# export SANDBOX_MAX_OUTPUT_KB=64
 ```
 
 ## 🏗️ Project Structure
@@ -246,7 +250,7 @@ See [Roadmap](docs/en/ROADMAP.md) for details.
 
 ## 🤝 Contributing
 
-Ideas are contributions too! Open an [issue](https://github.com/study8677/antigravity-workspace-template/issues) to:
+Ideas are contributions too! Open an [issue](https://github.com/RamkishorSuryawanshi/antigravity-workflow/issues) to:
 - Report bugs
 - Suggest features
 - Propose architecture (Phase 9)
@@ -257,10 +261,11 @@ Or submit a PR to improve docs or code.
 
 - [@devalexanderdaza](https://github.com/devalexanderdaza) — First contributor. Implemented demo tools, enhanced agent functionality, proposed the "Agent OS" roadmap, and completed MCP integration.
 - [@Subham-KRLX](https://github.com/Subham-KRLX) — Added dynamic tools and context loading (Fixes #4) and the multi-agent cluster protocol (Fixes #6).
+- [@RamkishorSuryawanshi](https://github.com/RamkishorSuryawanshi) — Applied security fixes including environment sanitization, tool validation, path traversal protection, and SSL verification.
 
 ## ⭐ Star History
 
-[![Star History Chart](https://api.star-history.com/svg?repos=study8677/antigravity-workspace-template&type=Date)](https://star-history.com/#study8677/antigravity-workspace-template&Date)
+[![Star History Chart](https://api.star-history.com/svg?repos=RamkishorSuryawanshi/antigravity-workflow&type=Date)](https://star-history.com/#RamkishorSuryawanshi/antigravity-workflow&Date)
 
 ## 📄 License
 
