@@ -1,5 +1,6 @@
 import json
 import os
+from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 from src.config import settings
 
@@ -8,7 +9,15 @@ class MemoryManager:
     """Simple JSON-file based memory manager for the agent."""
 
     def __init__(self, memory_file: str = settings.MEMORY_FILE):
-        self.memory_file = memory_file
+        project_root = Path(__file__).resolve().parent.parent
+        safe_path = Path(memory_file).resolve()
+
+        if not safe_path.is_relative_to(project_root):
+            raise ValueError(
+                f"Memory file path is outside project directory: {memory_file}"
+            )
+
+        self.memory_file = str(safe_path)
         self.summary: str = ""
         self._memory: List[Dict[str, Any]] = []
         self._load_memory()
@@ -18,7 +27,7 @@ class MemoryManager:
         self.summary = ""
         if os.path.exists(self.memory_file):
             try:
-                with open(self.memory_file, 'r', encoding='utf-8') as f:
+                with open(self.memory_file, "r", encoding="utf-8") as f:
                     data = json.load(f)
                 if isinstance(data, dict):
                     self.summary = data.get("summary", "") or ""
@@ -28,10 +37,14 @@ class MemoryManager:
                     # Backward compatibility for legacy memory files
                     self._memory = data
                 else:
-                    print(f"Warning: Unexpected memory format in {self.memory_file}. Starting fresh.")
+                    print(
+                        f"Warning: Unexpected memory format in {self.memory_file}. Starting fresh."
+                    )
                     self._memory = []
             except json.JSONDecodeError:
-                print(f"Warning: Could not decode memory file {self.memory_file}. Starting fresh.")
+                print(
+                    f"Warning: Could not decode memory file {self.memory_file}. Starting fresh."
+                )
                 self._memory = []
         else:
             self._memory = []
@@ -42,16 +55,14 @@ class MemoryManager:
             "summary": self.summary,
             "history": self._memory,
         }
-        with open(self.memory_file, 'w', encoding='utf-8') as f:
+        with open(self.memory_file, "w", encoding="utf-8") as f:
             json.dump(payload, f, indent=2, ensure_ascii=False)
 
-    def add_entry(self, role: str, content: str, metadata: Optional[Dict[str, Any]] = None):
+    def add_entry(
+        self, role: str, content: str, metadata: Optional[Dict[str, Any]] = None
+    ):
         """Adds a new interaction to memory."""
-        entry = {
-            "role": role,
-            "content": content,
-            "metadata": metadata or {}
-        }
+        entry = {"role": role, "content": content, "metadata": metadata or {}}
         self._memory.append(entry)
         self.save_memory()
 
@@ -59,7 +70,9 @@ class MemoryManager:
         """Returns the full conversation history."""
         return self._memory
 
-    def _default_summarizer(self, old_messages: List[Dict[str, Any]], previous_summary: str) -> str:
+    def _default_summarizer(
+        self, old_messages: List[Dict[str, Any]], previous_summary: str
+    ) -> str:
         """
         Fallback summarization that compacts old messages.
         Concatenates previous summary (if any) with role-tagged message content.
@@ -77,7 +90,7 @@ class MemoryManager:
         self,
         system_prompt: str,
         max_messages: int,
-        summarizer: Optional[Callable[[List[Dict[str, Any]], str], str]] = None
+        summarizer: Optional[Callable[[List[Dict[str, Any]], str], str]] = None,
     ) -> List[Dict[str, str]]:
         """
         Returns the context window, applying a summary buffer when history exceeds max_messages.
@@ -109,7 +122,9 @@ class MemoryManager:
         try:
             new_summary = summarizer_fn(messages_to_summarize, self.summary)
         except TypeError as exc:
-            raise TypeError("Summarizer must accept two arguments: (old_messages, previous_summary).") from exc
+            raise TypeError(
+                "Summarizer must accept two arguments: (old_messages, previous_summary)."
+            ) from exc
 
         if not isinstance(new_summary, str):
             raise ValueError("Summarizer must return a string.")
@@ -121,7 +136,7 @@ class MemoryManager:
 
         summary_message = {
             "role": "system",
-            "content": f"Previous Summary: {self.summary}"
+            "content": f"Previous Summary: {self.summary}",
         }
 
         return [system_message, summary_message, *recent_history]

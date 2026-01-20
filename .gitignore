@@ -27,6 +27,8 @@ venv/
 env/
 ENV/
 .env
+.env.*
+!.env.example
 .venv
 env.bak/
 venv.bak/
@@ -41,3 +43,10 @@ venv.bak/
 logs/
 data/
 .opencode/
+
+# Security
+security.log
+*.pem
+*.key
+*.crt
+.DS_Store

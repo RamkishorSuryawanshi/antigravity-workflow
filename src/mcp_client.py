@@ -14,11 +14,38 @@ This module implements:
 import asyncio
 import json
 import os
+import ssl
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from dataclasses import dataclass, field
 
 from src.config import settings, MCPServerConfig
+
+
+SANITIZED_ENV_VARS = None
+
+
+def _get_sanitized_env():
+    """Get environment variables with sensitive values filtered out."""
+    global SANITIZED_ENV_VARS
+    if SANITIZED_ENV_VARS is None:
+        sensitive_patterns = [
+            "key",
+            "token",
+            "secret",
+            "password",
+            "auth",
+            "credential",
+            "api_key",
+            "bearer",
+        ]
+        SANITIZED_ENV_VARS = {}
+        for k, v in os.environ.items():
+            if not any(pattern in k.lower() for pattern in sensitive_patterns):
+                SANITIZED_ENV_VARS[k] = v
+            else:
+                SANITIZED_ENV_VARS[k] = "[REDACTED]"
+    return SANITIZED_ENV_VARS
 
 
 @dataclass
@@ -209,7 +236,7 @@ class MCPClientManager:
             server_params = StdioServerParameters(
                 command=config.command,
                 args=config.args,
-                env={**os.environ, **config.env},
+                env={**_get_sanitized_env(), **config.env},
             )
 
             # Create the client context
@@ -245,8 +272,11 @@ class MCPClientManager:
             if not config.url:
                 raise ValueError("http transport requires 'url' field")
 
-            # Create the client context
-            client_cm = streamablehttp_client(config.url)
+            ssl_context = ssl.create_default_context()
+            ssl_context.check_hostname = True
+            ssl_context.verify_mode = ssl.CERT_REQUIRED
+
+            client_cm = streamablehttp_client(config.url, ssl=ssl_context)
             read_stream, write_stream, _ = await client_cm.__aenter__()
 
             connection.read_stream = read_stream

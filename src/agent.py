@@ -5,6 +5,7 @@ import sys
 import asyncio
 import inspect
 import importlib.util
+import ast
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -18,6 +19,43 @@ from google import genai
 from src.config import settings
 from src.memory import MemoryManager
 from src.tools.openai_proxy import call_openai_chat
+
+
+DANGEROUS_FUNCTIONS = {
+    "eval",
+    "exec",
+    "compile",
+    "__import__",
+    "open",
+    "exec",
+    "exit",
+    "quit",
+}
+
+
+def _validate_tool_source(tool_file: Path) -> tuple[bool, list[str]]:
+    """Validate tool module source code for dangerous patterns."""
+    issues = []
+    try:
+        with open(tool_file, "r", encoding="utf-8") as f:
+            source = f.read()
+        tree = ast.parse(source)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call):
+                if hasattr(node.func, "id") and node.func.id in DANGEROUS_FUNCTIONS:
+                    issues.append(f"Dangerous function call: {node.func.id}")
+            if isinstance(node, ast.ImportFrom):
+                if node.module and (
+                    "os" in node.module
+                    or "sys" in node.module
+                    or "subprocess" in node.module
+                ):
+                    issues.append(f"Potentially dangerous import: {node.module}")
+    except SyntaxError as e:
+        issues.append(f"Syntax error: {e}")
+    except Exception as e:
+        issues.append(f"Validation error: {e}")
+    return len(issues) == 0, issues
 
 
 class GeminiAgent:
@@ -93,7 +131,9 @@ class GeminiAgent:
                         )
                         self.client = None  # Not used when proxying to OpenAI
                     else:
-                        raise ValueError("No GOOGLE_API_KEY or OPENAI_BASE_URL configured")
+                        raise ValueError(
+                            "No GOOGLE_API_KEY or OPENAI_BASE_URL configured"
+                        )
             except Exception as e:
                 print(f"⚠️ genai client not initialized: {e}")
 
@@ -176,7 +216,13 @@ class GeminiAgent:
             module_name = tool_file.stem
 
             try:
-                # Dynamically import the module
+                is_valid, validation_issues = _validate_tool_source(tool_file)
+                if not is_valid:
+                    print(
+                        f"   ⚠️ Skipped {tool_file.name}: {', '.join(validation_issues)}"
+                    )
+                    continue
+
                 spec = importlib.util.spec_from_file_location(
                     f"src.tools.{module_name}", tool_file
                 )
@@ -184,9 +230,7 @@ class GeminiAgent:
                     module = importlib.util.module_from_spec(spec)
                     spec.loader.exec_module(module)
 
-                    # Find all public functions in the module
                     for name, obj in inspect.getmembers(module, inspect.isfunction):
-                        # Only register public functions defined in this module
                         if (
                             not name.startswith("_")
                             and obj.__module__ == f"src.tools.{module_name}"
@@ -419,9 +463,11 @@ class GeminiAgent:
                     try:
                         observation = tool_fn(**tool_args)
                     except TypeError as exc:
-                        observation = f"Error executing tool '{tool_name}': {exc}"
+                        observation = f"Error executing tool '{tool_name}': Invalid arguments provided"
                     except Exception as exc:
-                        observation = f"Unexpected error in tool '{tool_name}': {exc}"
+                        observation = (
+                            f"Error executing tool '{tool_name}': {type(exc).__name__}"
+                        )
 
                 # Record intermediate reasoning and observation
                 self.memory.add_entry("assistant", first_reply)
